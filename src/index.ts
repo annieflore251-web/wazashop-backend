@@ -14,6 +14,8 @@ import categoryRoutes from './routes/category.routes';
 import aiRoutes from './routes/ai.routes';
 import flashSaleRoutes from './routes/flashsale.routes';
 import publicRoutes from './routes/public.routes';
+import analyticsRoutes from './routes/analytics.routes';
+import stockRoutes from './routes/stock.routes';
 
 
 
@@ -66,6 +68,8 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/flash-sales', flashSaleRoutes);
 app.use('/api/public', publicRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/stock', stockRoutes);
 
 app.get('/', (req, res) => {
   res.send('WazaShop API is running. Check /api-docs for documentation.');
@@ -76,3 +80,6 @@ app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
   console.log(`Swagger Docs available at http://localhost:${PORT}/api-docs`);
 });
+
+
+

@@ -213,5 +213,79 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res: Response)
     res.status(500).json({ error: error.message });
   }
 });
+// Archive product
+router.patch('/:id/archive', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const shop = await ShopService.getShopByUser(userId);
+    if (!shop) {
+      res.status(404).json({ error: "Shop not found" });
+      return;
+    }
+    
+    const product = await ProductService.archiveProduct(req.params.id, shop.id);
+    res.json(product);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Unarchive product
+router.patch('/:id/unarchive', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const shop = await ShopService.getShopByUser(userId);
+    if (!shop) {
+      res.status(404).json({ error: "Shop not found" });
+      return;
+    }
+    
+    const product = await ProductService.unarchiveProduct(req.params.id, shop.id);
+    res.json(product);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark as unavailable
+router.patch('/:id/unavailable', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const shop = await ShopService.getShopByUser(userId);
+    if (!shop) {
+      res.status(404).json({ error: "Shop not found" });
+      return;
+    }
+    
+    const product = await ProductService.markAsUnavailable(req.params.id, shop.id);
+    res.json(product);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Restock product
+router.post('/:id/restock', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { quantity } = req.body;
+    
+    if (!quantity || quantity <= 0) {
+      res.status(400).json({ error: "Valid quantity required" });
+      return;
+    }
+    
+    const shop = await ShopService.getShopByUser(userId);
+    if (!shop) {
+      res.status(404).json({ error: "Shop not found" });
+      return;
+    }
+    
+    const product = await ProductService.restockProduct(req.params.id, shop.id, quantity);
+    res.json(product);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 export default router;

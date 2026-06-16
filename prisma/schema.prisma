@@ -3,7 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -30,6 +31,7 @@ model Shop {
   delivery_config_json Json               @default("{}")
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
+  stockHistory         StockHistory[]  // ADD THIS LINE
   address              String?
   bannerUrl            String?
   description          String?
@@ -39,6 +41,7 @@ model Shop {
   flashSales           FlashSale[]
   merchantCategories   MerchantCategory[]
   products             Product[]
+  orders               Order[]  
   user                 User               @relation(fields: [user_id], references: [id])
 }
 
@@ -48,9 +51,16 @@ model FlashSale {
   name         String
   discount_pct Int
   code         String   @unique
+  duration     Int      @default(24)
+  clicks       Int      @default(0)
   expiresAt    DateTime
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+  
+  // Add these two fields
+  applyTo      String   @default("all")
+  productIds   Json     @default("[]")
+  
   shop         Shop     @relation(fields: [shop_id], references: [id])
 }
 
@@ -85,11 +95,18 @@ model Product {
   price_public         Int
   price_floor          Int
   stock                Int               @default(0)
-  media_urls           String[]
+  media_urls           Json
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
   attributes           Json              @default("{}")
-  description          String?
+  description          String?           @db.Text
+  stockHistory        StockHistory[]  
+
+  isArchived           Boolean           @default(false)     // Archived products
+  isAvailable          Boolean           @default(true)      // Available for sale
+  restockThreshold     Int               @default(5)         // Alert when stock <= this
+  lastRestockedAt      DateTime?                             // Track last restock date
+  
   global_category_id   String?
   merchant_category_id String?
   globalCategory       GlobalCategory?   @relation(fields: [global_category_id], references: [id])
@@ -101,10 +118,27 @@ model Order {
   id              String   @id @default(uuid())
   order_reference String   @unique
   client_phone    String
+  client_name     String?
+  delivery_address String?
   shop_id         String
   items_json      Json
   total_price     Int
   status          String   @default("PENDING")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  shop            Shop     @relation(fields: [shop_id], references: [id])
+}
+model StockHistory {
+  id          String   @id @default(uuid())
+  product_id  String
+  shop_id     String
+  quantity    Int      // How many were added/removed (positive for restock, negative for sales)
+  previous_stock Int   // Stock before change
+  new_stock   Int      // Stock after change
+  reason      String   // "RESTOCK", "ORDER", "MANUAL_UPDATE", "RETURN"
+  note        String?
+  createdAt   DateTime @default(now())
+  
+  product     Product  @relation(fields: [product_id], references: [id])
+  shop        Shop     @relation(fields: [shop_id], references: [id])
 }

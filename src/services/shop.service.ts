@@ -13,6 +13,13 @@ export class ShopService {
       }
     });
   }
+  // In shop.service.ts
+
+static async getShopBySlug(slug: string) {
+  return prisma.shop.findUnique({
+    where: { slug }
+  });
+}
 
   static async getShopByUser(userId: string) {
     return prisma.shop.findFirst({
@@ -25,5 +32,6 @@ export class ShopService {
       where: { id },
       data
     });
+    
   }
 }

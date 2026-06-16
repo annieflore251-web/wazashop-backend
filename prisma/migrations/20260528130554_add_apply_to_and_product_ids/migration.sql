@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `flashsale` ADD COLUMN `clicks` INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN `duration` INTEGER NOT NULL DEFAULT 24;

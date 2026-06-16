@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { ShopService } from '../services/shop.service';
 import { authenticateToken, AuthRequest } from '../middlewares/auth.middleware';
+
 import { upload } from '../utils/multer.config';
 
 const router = Router();

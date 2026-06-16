@@ -51,6 +51,13 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
  *                 type: integer
  *               durationHours:
  *                 type: integer
+ *               applyTo:
+ *                 type: string
+ *                 enum: [all, selected]
+ *               productIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
  *     responses:
  *       201:
  *         description: Vente flash créée
@@ -58,12 +65,19 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
 router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const { name, discountPct, durationHours } = req.body;
+    const { name, discountPct, durationHours, applyTo, productIds } = req.body;
     
     const shop = await ShopService.getShopByUser(userId);
     if (!shop) return res.status(404).json({ error: "Shop not found" });
 
-    const sale = await FlashSaleService.createFlashSale(shop.id, name, discountPct, durationHours || 24);
+    const sale = await FlashSaleService.createFlashSale(
+      shop.id, 
+      name, 
+      discountPct, 
+      durationHours || 24,
+      applyTo || "all",
+      productIds || []
+    );
     res.status(201).json(sale);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
