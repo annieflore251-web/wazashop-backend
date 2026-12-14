@@ -113,10 +113,11 @@ router.put('/mine', authenticateToken, upload.fields([{ name: 'logo', maxCount: 
       return;
     }
 
-    const { description, whatsappBusiness, address, preferences } = req.body;
+    const { name, description, whatsappBusiness, address, preferences } = req.body;
     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
     
     const updateData: any = {};
+    if (name !== undefined && name.trim() !== '') updateData.name = name;
     if (description !== undefined) updateData.description = description;
     if (whatsappBusiness !== undefined) updateData.whatsappBusiness = whatsappBusiness;
     if (address !== undefined) updateData.address = address;

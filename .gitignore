@@ -3,3 +3,19 @@ node_modules
 .env
 
 /generated/prisma
+
+# Secrets and local databases
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime uploads
+public/uploads/
+
+# Temporary inspection script
+check-shops.js
+
+public/uploads/
+check-shops.js

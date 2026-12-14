@@ -5,7 +5,9 @@ import { ShopService } from '../services/shop.service';
 
 const router = Router();
 
-// Get all orders for the authenticated shop
+// ============================================
+// GET ALL ORDERS (Merchant dashboard)
+// ============================================
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -28,7 +30,9 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// Get a single order by ID
+// ============================================
+// GET SINGLE ORDER
+// ============================================
 router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -53,11 +57,14 @@ router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
 
     res.json(order);
   } catch (error: any) {
+    console.error('Error fetching order:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Update order status
+// ============================================
+// UPDATE ORDER STATUS (With timestamps)
+// ============================================
 router.patch('/:id/status', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -71,57 +78,69 @@ router.patch('/:id/status', authenticateToken, async (req: AuthRequest, res: Res
 
     const validStatuses = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED'];
     if (!validStatuses.includes(status)) {
-      res.status(400).json({ error: "Invalid status" });
+      res.status(400).json({ error: "Invalid status. Must be: PENDING, CONFIRMED, SHIPPING, DELIVERED, CANCELLED" });
       return;
     }
 
-    const order = await prisma.order.updateMany({
+    // Check if order exists and belongs to shop
+    const existingOrder = await prisma.order.findFirst({
       where: { 
         id: req.params.id,
         shop_id: shop.id 
-      },
-      data: { status }
-    });
-
-    res.json({ success: true, message: "Status updated" });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Create a new order (from checkout)
-router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
-  try {
-    const userId = req.user!.id;
-    const { client_phone, client_name, delivery_address, items_json, total_price } = req.body;
-    const shop = await ShopService.getShopByUser(userId);
-    
-    if (!shop) {
-      res.status(404).json({ error: "Shop not found" });
-      return;
-    }
-
-    // Generate a unique order reference
-    const order_reference = 'ORD-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-
-    const order = await prisma.order.create({
-      data: {
-        order_reference,
-        client_phone,
-        client_name,
-        delivery_address,
-        shop_id: shop.id,
-        items_json,
-        total_price,
-        status: 'PENDING'
       }
     });
 
-    res.status(201).json(order);
+    if (!existingOrder) {
+      res.status(404).json({ error: "Order not found" });
+      return;
+    }
+
+    // Build update data with timestamps
+    const updateData: any = { status };
+
+    // Set specific timestamps based on status
+    switch (status) {
+      case 'CONFIRMED':
+        updateData.confirmedAt = new Date();
+        break;
+      case 'SHIPPING':
+        updateData.shippedAt = new Date();
+        break;
+      case 'DELIVERED':
+        updateData.deliveredAt = new Date();
+        break;
+      case 'CANCELLED':
+        updateData.cancelledAt = new Date();
+        break;
+    }
+
+    const order = await prisma.order.update({
+      where: { id: req.params.id },
+      data: updateData
+    });
+
+    res.json({ 
+      success: true, 
+      message: `Status updated to ${status}`,
+      order: {
+        id: order.id,
+        reference: order.order_reference,
+        status: order.status,
+        confirmedAt: order.confirmedAt,
+        shippedAt: order.shippedAt,
+        deliveredAt: order.deliveredAt,
+        cancelledAt: order.cancelledAt
+      }
+    });
   } catch (error: any) {
-    console.error('Error creating order:', error);
+    console.error('Error updating order status:', error);
     res.status(500).json({ error: error.message });
   }
 });
+
+// ============================================
+// ❌ REMOVED: POST / (Create order)
+// Customers now use POST /api/public/checkout
+// ============================================
 
 export default router;

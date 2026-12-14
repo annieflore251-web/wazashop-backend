@@ -1,3 +1,5 @@
+// src/routes/product.routes.ts
+
 import { Router, Response } from 'express';
 import { ProductService } from '../services/product.service';
 import { ShopService } from '../services/shop.service';
@@ -14,31 +16,6 @@ const router = Router();
  *     tags: [Produit]
  *     security:
  *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               title:
- *                 type: string
- *               description:
- *                 type: string
- *               price_public:
- *                 type: integer
- *               price_floor:
- *                 type: integer
- *               stock:
- *                 type: integer
- *               media:
- *                 type: array
- *                 items:
- *                   type: string
- *                   format: binary
- *     responses:
- *       201:
- *         description: Produit ajouté
  */
 router.post('/', authenticateToken, upload.array('media', 5), async (req: AuthRequest, res: Response) => {
   try {
@@ -60,7 +37,6 @@ router.post('/', authenticateToken, upload.array('media', 5), async (req: AuthRe
     const baseUrl = `${req.protocol}://${req.get('host')}`;
     const mediaUrls = files ? files.map(file => `${baseUrl}/uploads/${file.filename}`) : [];
 
-    // Parse attributes if they come as string
     let parsedAttributes = attributes;
     if (typeof attributes === 'string') {
       try {
@@ -85,6 +61,7 @@ router.post('/', authenticateToken, upload.array('media', 5), async (req: AuthRe
 
     res.status(201).json(product);
   } catch (error: any) {
+    console.error('❌ Create product error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -97,9 +74,6 @@ router.post('/', authenticateToken, upload.array('media', 5), async (req: AuthRe
  *     tags: [Produit]
  *     security:
  *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Succès
  */
 router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
@@ -114,6 +88,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     const products = await ProductService.getProductsByShop(shop.id);
     res.json(products);
   } catch (error: any) {
+    console.error('❌ Get products error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -126,25 +101,23 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
  *     tags: [Produit]
  *     security:
  *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Détails du produit
  */
 router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const product = await ProductService.getProductById(req.params.id);
-    if (!product) return res.status(404).json({ error: "Product not found" });
+    if (!product) {
+      return res.status(404).json({ error: "Product not found" });
+    }
     res.json(product);
   } catch (error: any) {
+    console.error('❌ Get product error:', error);
     res.status(500).json({ error: error.message });
   }
 });
+
+// ==========================================================
+// ✅ UPDATE PRODUCT - FIXED
+// ==========================================================
 
 /**
  * @swagger
@@ -154,32 +127,52 @@ router.get('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
  *     tags: [Produit]
  *     security:
  *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *     responses:
- *       200:
- *         description: Produit mis à jour
  */
 router.put('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
     const shop = await ShopService.getShopByUser(userId);
-    if (!shop) return res.status(403).json({ error: "Shop not found" });
 
-    const updatedProduct = await ProductService.updateProduct(req.params.id, shop.id, req.body);
+    if (!shop) {
+      return res.status(403).json({
+        error: "Shop not found"
+      });
+    }
+
+    console.log("📝 UPDATE PRODUCT REQUEST");
+    console.log("Product ID:", req.params.id);
+    console.log("Shop ID:", shop.id);
+    console.log("Body:", JSON.stringify(req.body, null, 2));
+
+    const updatedProduct = await ProductService.updateProduct(
+      req.params.id,
+      shop.id,
+      req.body
+    );
+
     res.json(updatedProduct);
+
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    console.error("❌ UPDATE PRODUCT ERROR:", error);
+
+    const message = error.message || "Erreur lors de la mise à jour";
+
+    // Return 400 for validation errors, 500 for server errors
+    if (
+      message.includes("catégorie") ||
+      message.includes("category") ||
+      message.includes("Produit non trouvé") ||
+      message.includes("Stock") ||
+      message.includes("existe pas")
+    ) {
+      return res.status(400).json({
+        error: message
+      });
+    }
+
+    return res.status(500).json({
+      error: message
+    });
   }
 });
 
@@ -191,80 +184,83 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res: Response) =>
  *     tags: [Produit]
  *     security:
  *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       204:
- *         description: Produit supprimé
  */
 router.delete('/:id', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
     const shop = await ShopService.getShopByUser(userId);
-    if (!shop) return res.status(403).json({ error: "Shop not found" });
+    if (!shop) {
+      return res.status(403).json({ error: "Shop not found" });
+    }
 
     await ProductService.deleteProduct(req.params.id, shop.id);
     res.status(204).send();
   } catch (error: any) {
+    console.error('❌ Delete product error:', error);
     res.status(500).json({ error: error.message });
   }
 });
-// Archive product
+
+// ==========================================================
+// ARCHIVE / UNARCHIVE
+// ==========================================================
+
 router.patch('/:id/archive', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
     const shop = await ShopService.getShopByUser(userId);
     if (!shop) {
-      res.status(404).json({ error: "Shop not found" });
-      return;
+      return res.status(404).json({ error: "Shop not found" });
     }
     
     const product = await ProductService.archiveProduct(req.params.id, shop.id);
     res.json(product);
   } catch (error: any) {
+    console.error('❌ Archive product error:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Unarchive product
 router.patch('/:id/unarchive', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
     const shop = await ShopService.getShopByUser(userId);
     if (!shop) {
-      res.status(404).json({ error: "Shop not found" });
-      return;
+      return res.status(404).json({ error: "Shop not found" });
     }
     
     const product = await ProductService.unarchiveProduct(req.params.id, shop.id);
     res.json(product);
   } catch (error: any) {
+    console.error('❌ Unarchive product error:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Mark as unavailable
+// ==========================================================
+// MARK AS UNAVAILABLE
+// ==========================================================
+
 router.patch('/:id/unavailable', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
     const shop = await ShopService.getShopByUser(userId);
     if (!shop) {
-      res.status(404).json({ error: "Shop not found" });
-      return;
+      return res.status(404).json({ error: "Shop not found" });
     }
     
     const product = await ProductService.markAsUnavailable(req.params.id, shop.id);
     res.json(product);
   } catch (error: any) {
+    console.error('❌ Mark unavailable error:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Restock product
+// ==========================================================
+// RESTOCK
+// ==========================================================
+
 router.post('/:id/restock', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -277,13 +273,13 @@ router.post('/:id/restock', authenticateToken, async (req: AuthRequest, res: Res
     
     const shop = await ShopService.getShopByUser(userId);
     if (!shop) {
-      res.status(404).json({ error: "Shop not found" });
-      return;
+      return res.status(404).json({ error: "Shop not found" });
     }
     
     const product = await ProductService.restockProduct(req.params.id, shop.id, quantity);
     res.json(product);
   } catch (error: any) {
+    console.error('❌ Restock error:', error);
     res.status(500).json({ error: error.message });
   }
 });

@@ -1,3 +1,5 @@
+// prisma/schema.prisma
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -31,7 +33,7 @@ model Shop {
   delivery_config_json Json               @default("{}")
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
-  stockHistory         StockHistory[]  // ADD THIS LINE
+  stockHistory         StockHistory[]
   address              String?
   bannerUrl            String?
   description          String?
@@ -43,6 +45,9 @@ model Shop {
   products             Product[]
   orders               Order[]  
   user                 User               @relation(fields: [user_id], references: [id])
+  delivery_fee            Int?      @default(1500)
+  free_delivery_threshold Int?      @default(50000)
+  delivery_zones          Json?
 }
 
 model FlashSale {
@@ -56,11 +61,8 @@ model FlashSale {
   expiresAt    DateTime
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
-  
-  // Add these two fields
   applyTo      String   @default("all")
   productIds   Json     @default("[]")
-  
   shop         Shop     @relation(fields: [shop_id], references: [id])
 }
 
@@ -100,13 +102,11 @@ model Product {
   updatedAt            DateTime          @updatedAt
   attributes           Json              @default("{}")
   description          String?           @db.Text
-  stockHistory        StockHistory[]  
-
-  isArchived           Boolean           @default(false)     // Archived products
-  isAvailable          Boolean           @default(true)      // Available for sale
-  restockThreshold     Int               @default(5)         // Alert when stock <= this
-  lastRestockedAt      DateTime?                             // Track last restock date
-  
+  stockHistory         StockHistory[]  
+  isArchived           Boolean           @default(false)
+  isAvailable          Boolean           @default(true)
+  restockThreshold     Int               @default(5)
+  lastRestockedAt      DateTime?
   global_category_id   String?
   merchant_category_id String?
   globalCategory       GlobalCategory?   @relation(fields: [global_category_id], references: [id])
@@ -115,30 +115,42 @@ model Product {
 }
 
 model Order {
-  id              String   @id @default(uuid())
-  order_reference String   @unique
-  client_phone    String
-  client_name     String?
-  delivery_address String?
-  shop_id         String
-  items_json      Json
-  total_price     Int
-  status          String   @default("PENDING")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  shop            Shop     @relation(fields: [shop_id], references: [id])
+  id                 String   @id @default(uuid())
+  order_reference    String   @unique
+  client_name        String?
+  client_phone       String
+  delivery_address   String?
+  delivery_zone      String?
+  delivery_fee_applied Int?
+  shop_id            String
+  shop               Shop     @relation(fields: [shop_id], references: [id])
+  items_json         Json
+  subtotal           Int      @default(0)
+  delivery_cost      Int      @default(0)
+  total_price        Int
+  delivery_method    String?
+  payment_method     String?  @default("CASH")
+  delivery_agent     String?
+  delivery_phone     String?
+  status             String   @default("PENDING")
+  confirmedAt        DateTime?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
+
 model StockHistory {
   id          String   @id @default(uuid())
   product_id  String
   shop_id     String
-  quantity    Int      // How many were added/removed (positive for restock, negative for sales)
-  previous_stock Int   // Stock before change
-  new_stock   Int      // Stock after change
-  reason      String   // "RESTOCK", "ORDER", "MANUAL_UPDATE", "RETURN"
+  quantity    Int
+  previous_stock Int
+  new_stock   Int
+  reason      String
   note        String?
   createdAt   DateTime @default(now())
-  
   product     Product  @relation(fields: [product_id], references: [id])
   shop        Shop     @relation(fields: [shop_id], references: [id])
 }
